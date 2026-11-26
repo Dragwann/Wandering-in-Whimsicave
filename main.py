@@ -3,7 +3,8 @@ import math
 import pygame
 
 from utilities.settings import (WIDTH, HEIGHT, FPS, DEBUG_KEYS, WHITE, SHOW_HITBOXES,
-                                SHOW_BOSS_HEALTH_BAR, JOY_BTN_RESTART, CROSSHAIR_DISTANCE)
+                                SHOW_BOSS_HEALTH_BAR, JOY_BTN_RESTART, CROSSHAIR_DISTANCE,
+                                BOSS_RUSH_ORDER, MODE_LIVES)
 from utilities.collision import CollisionManager
 from utilities.controls import read_input
 from entities.player import Player
@@ -23,14 +24,27 @@ def main():
     menu = Menu()
     collisions = CollisionManager()
 
-    def new_game(boss_index):
-        boss = (Boss, Boss2, Boss3Encounter)[boss_index]()
-        return Player(), boss, [], [], "playing"
+    BOSS_CLASSES = (Boss, Boss2, Boss3Encounter)
+    run_pos = None        # None = single boss, otherwise position in BOSS_RUSH_ORDER
+    life_counter = None
+
+    def new_game(selection):
+        """0-2 = one boss. Entries of MODE_LIVES = every boss in a row, that many lives for the whole run."""
+        nonlocal run_pos, life_counter
+        if selection in MODE_LIVES:
+            run_pos = 0
+            boss = BOSS_CLASSES[BOSS_RUSH_ORDER[0]]()
+            player = Player(lives=MODE_LIVES[selection])
+        else:
+            run_pos = None
+            boss = BOSS_CLASSES[selection]()
+            player = Player()
+        life_counter = LifeCounter(player.max_lives)
+        return player, boss, [], [], "playing"
 
     selected = 0
     player, boss, player_bullets, boss_bullets, state = new_game(selected)
-    life_counter = LifeCounter(player.max_lives)
-    state = "menu"        # the game opens on the boss select screen
+    state = "menu"        # the game opens on the boss select screen       # the game opens on the boss select screen
     god_mode = False
     aim_mode = "mouse"
     aim_dir = (1.0, 0.0)
@@ -139,7 +153,14 @@ def main():
                 state = "lose"
 
             if boss.hp <= 0:
-                state = "win"
+                if run_pos is not None and run_pos < len(BOSS_RUSH_ORDER) - 1:
+                    run_pos += 1                      # next boss, same player and same lives
+                    boss = BOSS_CLASSES[BOSS_RUSH_ORDER[run_pos]]()
+                    player_bullets.clear()
+                    boss_bullets.clear()
+                    player.x, player.y = 150, HEIGHT // 2
+                else:
+                    state = "win"
 
         # Drawing
         if state == "menu":
@@ -166,7 +187,10 @@ def main():
                 draw_crosshair(screen, player.x + aim_dir[0] * CROSSHAIR_DISTANCE,
                                player.y + aim_dir[1] * CROSSHAIR_DISTANCE)
 
-            screen.blit(font.render(BOSS_NAMES[selected], True, WHITE), (10, 10))
+            title = BOSS_NAMES[selected]
+            if run_pos is not None:
+                title += f"  {run_pos + 1}/{len(BOSS_RUSH_ORDER)}  {BOSS_NAMES[BOSS_RUSH_ORDER[run_pos]]}"
+            screen.blit(font.render(title, True, WHITE), (10, 10))
 
             if state == "win":
                 txt = font.render("VICTOIRE ! Appuie sur R pour recommencer", True, WHITE)

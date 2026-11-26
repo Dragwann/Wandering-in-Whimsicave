@@ -14,6 +14,10 @@ SHOW_HITBOXES = True           # debug: draws every enabled hitbox (the exact ge
 SHOW_BOSS_HEALTH_BAR = True    # debug: boss health bar at the top (independent from SHOW_HITBOXES)
 ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 
+# Boss rush modes (entries 3 and 4 of the menu, see PAGES in scenes/menu.py)
+BOSS_RUSH_ORDER = [0, 1, 2]    # order of the fights (indexes of BOSS_CLASSES in main.py)
+MODE_LIVES = {3: 3, 4: 1}      # menu entry -> lives for the WHOLE run (3 = Hard, 4 = Hardcore)
+
 # Controller (button numbers differ between pads, adjust if yours is off)
 JOY_DEADZONE = 0.2             # ignore stick values smaller than this
 JOY_BTN_SHOOT = 0              # A on Xbox / Cross on PlayStation

@@ -13,8 +13,9 @@ from utilities.settings import WIDTH, HEIGHT, BACKGROUND_COLOR, WHITE, ORANGE, J
 from utilities.placeholder import PlaceholderSprite, optional_image
 from utilities.utils import soften_background
 
-BOSS_NAMES = ["James Pines", "Dr. Maurice", "The Puppeteer"]
-BOSS_ICONS = ["ui/Boss1_icon.png", "ui/Boss2_icon.png", "ui/Boss3_icon.png"]   # optional, CARD_SIZE px
+BOSS_NAMES = ["James Pines", "Dr. Maurice", "The Puppeteer", "HARD", "HARDCORE"]
+BOSS_ICONS = ["ui/Boss1_icon.png", "ui/Boss2_icon.png", "ui/Boss3_icon.png",
+              "ui/Hard_icon.png", "ui/Hardcore_icon.png"]
 MENU_BACKGROUND = "backgrounds/Menu_background.jpg"                              # optional
 NARRATOR_IMAGE = "entities/Narrator_Frog_2.png"   # "entities/Narrator_Frog.png" once the art is ready (None = grey placeholder)
 PARCHMENT_IMAGE = None  # "ui/parchment.png" once the art is ready (None = grey placeholder)
@@ -23,7 +24,7 @@ NARRATOR_NAME = "fauvelet linnielincy wineruthswith"
 
 # Pages of icons, as indexes into BOSS_NAMES / BOSS_ICONS. For now only the normal page exists:
 # add [3, 4, 5] etc. here when the intermediate / hardcore icons are ready (the arrows turn on by themselves).
-PAGES = [[0, 1, 2]]
+PAGES = [[0, 1, 2], [3, 4]]
 
 EXIT_LABEL = "EXIT"
 
@@ -195,9 +196,10 @@ class Menu:
         return None
 
     def _turn_page(self, step):
-        if not self.has_pages:
-            return
-        self.page = (self.page + step) % len(PAGES)
+        new_page = self.page + step
+        if not 0 <= new_page < len(PAGES):
+            return                      # no page on that side: the arrow does nothing
+        self.page = new_page
         self.selected = 0 if step > 0 else len(self.boss_indexes) - 1
 
     def _validate(self):
@@ -248,12 +250,13 @@ class Menu:
             name = pixel_text(self.font, BOSS_NAMES[boss], WHITE)
             draw_label(surf, name, (rect.centerx, NAME_Y), pad_x=10)
 
-        # page arrows (dimmed while there is only one page)
-        arrow_color = ARROW_COLOR if self.has_pages else ARROW_OFF_COLOR
+        # page arrows: each one is dimmed when there is no page on that side
+        left_color = ARROW_COLOR if self.page > 0 else ARROW_OFF_COLOR
+        right_color = ARROW_COLOR if self.page < len(PAGES) - 1 else ARROW_OFF_COLOR
         r = self.left_arrow
-        pygame.draw.polygon(surf, arrow_color, [(r.right, r.top), (r.right, r.bottom), (r.left, r.centery)])
+        pygame.draw.polygon(surf, left_color, [(r.right, r.top), (r.right, r.bottom), (r.left, r.centery)])
         r = self.right_arrow
-        pygame.draw.polygon(surf, arrow_color, [(r.left, r.top), (r.left, r.bottom), (r.right, r.centery)])
+        pygame.draw.polygon(surf, right_color, [(r.left, r.top), (r.left, r.bottom), (r.right, r.centery)])
 
         # exit button: a pixel plaque the size of EXIT_RECT
         draw_pixel_plaque(surf, EXIT_RECT, border=FOCUS_COLOR if self.on_exit else PLAQUE_BORDER)
