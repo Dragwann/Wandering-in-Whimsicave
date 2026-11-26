@@ -6,12 +6,12 @@ from utilities.placeholder import PlaceholderSprite
 from projectiles.hazards import String, STRING_TELEGRAPH_TIME
 
 # Visuals (drop a PNG at HAND_*_IMAGE to replace the placeholder; the hitbox does not change)
-HAND_LEFT_IMAGE = "entities/Hand_left_asset.png"
-HAND_RIGHT_IMAGE = "entities/Hand_right_asset.png"
-HAND_DRAW_HEIGHT = 110
+HAND_LEFT_IMAGE = "entities/Boss3_Miniboss3_1.png"
+HAND_RIGHT_IMAGE = "entities/Boss3_Miniboss3_2.png"
+HAND_DRAW_HEIGHT = 270
 HAND_PLACEHOLDER_SIZE = (80, 110)
 HAND_COLOR = (230, 200, 170)
-BACKGROUND_IMAGE = "backgrounds/Boss3_Miniboss3_background.png"   # cutter.py
+BACKGROUND_IMAGE = "backgrounds/Boss3_Miniboss3_background.jpg"   # cutter.py
 
 # Cutter values
 CUTTER_MAX_HP = 150                    # ONE pool for both hands

@@ -16,7 +16,7 @@ from scenes.menu import BOSS_NAMES, Menu
 
 def main():
     pygame.init()
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.FULLSCREEN | pygame.SCALED, vsync=1)
     pygame.display.set_caption("Wandering in Whimsicave")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 28)
@@ -61,6 +61,8 @@ def main():
             if event.type == pygame.JOYBUTTONDOWN:
                 if event.button == JOY_BTN_RESTART and state in ("win", "lose"):
                     player, boss, player_bullets, boss_bullets, state = new_game(selected)
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+                pygame.display.toggle_fullscreen()
             if state == "menu":
                 action = menu.handle_event(event)
                 if action:

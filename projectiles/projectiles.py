@@ -126,7 +126,7 @@ class RainShell(Bullet):
                 for i in range(RAIN_COUNT):
                     offset = (i - (RAIN_COUNT - 1) / 2) * RAIN_SPACING
                     spawn.append(Bullet(self.x + offset, RAIN_SPLIT_Y, 0, RAIN_SPEED,
-                                        RAIN_BULLET_RADIUS, PURPLE, pine_cone()))
+                                        RAIN_BULLET_RADIUS, PURPLE, self.fragment_image))
 
 
 class WaveBullet(Bullet):

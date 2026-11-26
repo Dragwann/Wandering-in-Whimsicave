@@ -7,10 +7,18 @@ from utilities.placeholder import PlaceholderSprite
 from utilities.attack_patterns import fire_pattern, pat
 
 # Visuals (drop a PNG at PUPPETEER_IMAGE to replace the placeholder; the hitbox does not change)
-PUPPETEER_IMAGE = "entities/Puppeteer_asset.png"
-PUPPETEER_DRAW_HEIGHT = 300
+PUPPETEER_IMAGE = "entities/Boss3_asset.png"
+PUPPETEER_DRAW_HEIGHT = 800
 PUPPETEER_PLACEHOLDER_SIZE = (180, 300)
-BACKGROUND_IMAGE = "backgrounds/Boss3_background.png"
+BACKGROUND_IMAGE = "backgrounds/Boss3_background.jpg"
+PUPPETEER_BULLET_IMAGE = "projectiles/puppeteer_shot.png"
+PUPPETEER_RAIN_IMAGE = "projectiles/spider.png"
+PUPPETEER_MINE_IMAGE = "projectiles/blackhole.png"
+PUPPETEER_EYE_IMAGE = "projectiles/eye.png"
+PUPPETEER_WALL_IMAGE = "projectiles/centipede.png"
+PUPPETEER_WAVE_IMAGE = "projectiles/bat.png"
+PUPPETEER_CURTAIN_IMAGE = "projectiles/flying_fire.png"
+PUPPETEER_BURST_IMAGE = "projectiles/yarn_ball_puppeteer.png"
 
 # Puppeteer values
 PUPPETEER_MAX_HP = 500                  # ONE pool for the 3 phases, never reset
@@ -21,22 +29,22 @@ PUPPETEER_FIRST_ATTACK_DELAY = 1.0      # pause before the first step of a phase
 INTERRUPT_FLASH_TIME = 0.3              # the boss blinks white when it cuts its own sequence
 
 # ---- attack building blocks (see attack_patterns.py for every key) ----
-AIMED = {"type": "fan", "count": 1, "speed": 340, "radius": 13, "color": PURPLE}
+AIMED = {"type": "fan", "count": 1, "speed": 340, "radius": 13, "image": PUPPETEER_BULLET_IMAGE}
 FAN = pat(AIMED, count=3, spread=30, speed=310, radius=12)
 # bullets appear in a ring around the boss, stay still for 0.6 s (hold), then fly outward
-BURST = {"type": "ring", "count": 12, "speed": 230, "spawn_radius": 110, "hold": 0.6, "radius": 11, "color": PINK}
+BURST = {"type": "ring", "count": 12, "speed": 230, "spawn_radius": 110, "hold": 0.6, "radius": 11, "image": PUPPETEER_BURST_IMAGE, "image_height": 30}
 # bullets appear around the PLAYER, wait, then all fly toward the spot where the player was.
 # FAIR VERSION: fewer bullets (7 -> ~51 deg between two bullets instead of 36), smaller, slower,
 # longer hold. The player has time to read the ring and walk out between two bullets.
 CLOSING = {"type": "ring", "count": 7, "speed": 210, "center": "player", "spawn_radius": 200,
-           "inward": True, "hold": 1.1, "radius": 10, "color": ORANGE}
+           "inward": True, "hold": 1.1, "radius": 10, "image": PUPPETEER_EYE_IMAGE, "image_height": 30}
 # a vertical line of bullets with a hole in it; ghosts (arm) and still (hold) for 0.7 s so the hole can be read
-CURTAIN = {"type": "curtain", "spacing": 46, "gap": 0.5, "gap_size": 150, "speed": 190,
-           "hold": 0.7, "arm": 0.7, "radius": 14, "color": YELLOW}
-RAIN = {"type": "rain"}
-WAVE = {"type": "wave", "count": 1}
-MINE = {"type": "mine", "at": "player"}
-WALL = {"type": "wall", "lane": 1}
+CURTAIN = {"type": "curtain", "spacing": 46, "gap": 0.5, "gap_size": 150, "speed": 220,
+           "hold": 0.7, "arm": 0.7, "radius": 14, "image": PUPPETEER_CURTAIN_IMAGE, "image_height": 40}
+RAIN = {"type": "rain", "image": PUPPETEER_RAIN_IMAGE}
+WAVE = {"type": "wave", "count": 1, "image": PUPPETEER_WAVE_IMAGE, "image_height": 30}
+MINE = {"type": "mine", "at": "player", "image": PUPPETEER_MINE_IMAGE, "radius": 20, "image_height": 90}
+WALL = {"type": "wall", "lane": 1, "image": PUPPETEER_WALL_IMAGE, "radius": 20, "speed": 200}
 
 # ---- phases ----
 # "sequence": list of steps (patterns, wait). All the patterns of a step are queued together; a pattern

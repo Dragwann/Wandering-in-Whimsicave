@@ -13,7 +13,7 @@ REFLECTION_COLOR = (150, 120, 255)
 REFLECTION_ALPHA = 200                 # it is a ghost
 BACKGROUND_IMAGE = "backgrounds/Boss3_Miniboss2_background.png"
 REFLECTION_BULLET_IMAGE = "projectiles/player_enemy.png"
-REFLECTION_MINE_IMAGE = "projectiles/reflection_mine.png"
+REFLECTION_MINE_IMAGE = "projectiles/blackhole.png"
 
 # Reflection values
 REFLECTION_MAX_HP = 150
@@ -25,7 +25,7 @@ REFLECTION_FIRST_ATTACK_DELAY = 0.8
 HISTORY_MAX_SAMPLES = 1024             # hard safety cap; the real bound is the time pruning below
 
 FAN = {"type": "fan", "count": 1, "speed": 380, "radius": 13, "image": REFLECTION_BULLET_IMAGE}
-MINE_HERE = {"type": "mine", "at": "origin", "image": REFLECTION_MINE_IMAGE}
+MINE_HERE = {"type": "mine", "at": "origin", "image": REFLECTION_MINE_IMAGE, "image_height": 110}
 
 # (pattern, seconds before the next attack)
 REFLECTION_SEQUENCE = [

@@ -133,6 +133,8 @@ def fire_mine(spec, x, y, player, bullets):
 
         mx = max(30, min(WIDTH - 30, player.x + offset_x))
         my = max(30, min(HEIGHT - 30, player.y + offset_y))
+    elif at == "origin":
+        mx, my = x, y
     else:
         mx, my = at[0] * WIDTH, at[1] * HEIGHT
     bullets.append(Mine(mx, my, spec.get("image"), spec.get("image_height")))
