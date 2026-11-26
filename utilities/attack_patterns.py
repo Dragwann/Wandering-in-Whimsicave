@@ -25,6 +25,7 @@ Bullet keys (fan, ring, curtain): radius (HITBOX radius, the placeholder circle 
 Sequence keys (used by the Puppeteer runner, ignored here): delay = activation delay of the pattern.
 """
 import math
+import random
 
 from utilities.settings import WIDTH, HEIGHT, PURPLE, PINK, ORANGE
 from utilities.placeholder import optional_image
@@ -127,9 +128,11 @@ def fire_wall(spec, x, y, player, bullets):
 def fire_mine(spec, x, y, player, bullets):
     at = spec.get("at", "player")
     if at == "player":
-        mx, my = player.x, player.y
-    elif at == "origin":
-        mx, my = x, y
+        offset_x = random.randint(-200, 200)
+        offset_y = random.randint(-200, 200)
+
+        mx = max(30, min(WIDTH - 30, player.x + offset_x))
+        my = max(30, min(HEIGHT - 30, player.y + offset_y))
     else:
         mx, my = at[0] * WIDTH, at[1] * HEIGHT
     bullets.append(Mine(mx, my, spec.get("image"), spec.get("image_height")))

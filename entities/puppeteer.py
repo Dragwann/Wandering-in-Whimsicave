@@ -1,4 +1,5 @@
 import math
+import random
 
 from utilities.settings import WIDTH, HEIGHT, WHITE, PURPLE, PINK, CRIMSON, YELLOW, ORANGE
 from utilities.hitbox import Hitbox
@@ -9,7 +10,7 @@ from utilities.attack_patterns import fire_pattern, pat
 PUPPETEER_IMAGE = "entities/Puppeteer_asset.png"
 PUPPETEER_DRAW_HEIGHT = 300
 PUPPETEER_PLACEHOLDER_SIZE = (180, 300)
-BACKGROUND_IMAGE = "backgrounds/Boss3_background.png"            
+BACKGROUND_IMAGE = "backgrounds/Boss3_background.png"
 
 # Puppeteer values
 PUPPETEER_MAX_HP = 500                  # ONE pool for the 3 phases, never reset
@@ -24,9 +25,11 @@ AIMED = {"type": "fan", "count": 1, "speed": 340, "radius": 13, "color": PURPLE}
 FAN = pat(AIMED, count=3, spread=30, speed=310, radius=12)
 # bullets appear in a ring around the boss, stay still for 0.6 s (hold), then fly outward
 BURST = {"type": "ring", "count": 12, "speed": 230, "spawn_radius": 110, "hold": 0.6, "radius": 11, "color": PINK}
-# bullets appear around the PLAYER, wait, then all fly toward the spot where the player was
-CLOSING = {"type": "ring", "count": 10, "speed": 250, "center": "player", "spawn_radius": 190,
-           "inward": True, "hold": 0.9, "radius": 11, "color": ORANGE}
+# bullets appear around the PLAYER, wait, then all fly toward the spot where the player was.
+# FAIR VERSION: fewer bullets (7 -> ~51 deg between two bullets instead of 36), smaller, slower,
+# longer hold. The player has time to read the ring and walk out between two bullets.
+CLOSING = {"type": "ring", "count": 7, "speed": 210, "center": "player", "spawn_radius": 200,
+           "inward": True, "hold": 1.1, "radius": 10, "color": ORANGE}
 # a vertical line of bullets with a hole in it; ghosts (arm) and still (hold) for 0.7 s so the hole can be read
 CURTAIN = {"type": "curtain", "spacing": 46, "gap": 0.5, "gap_size": 150, "speed": 190,
            "hold": 0.7, "arm": 0.7, "radius": 14, "color": YELLOW}
@@ -39,6 +42,9 @@ WALL = {"type": "wall", "lane": 1}
 # "sequence": list of steps (patterns, wait). All the patterns of a step are queued together; a pattern
 #   with "delay" fires that many seconds after the step starts. `wait` = seconds before the next step.
 #   A phase loops over its sequence.
+# "random_order": True = the next step is picked at random (never the same step twice in a row).
+# "heavy_steps" / "heavy_gap": steps containing walls. After one, at least `heavy_gap` other steps
+#   must be played before the next heavy one (walls last ~4 s: this guarantees a safe lane).
 # "interrupts": predefined opportunities to CUT the sequence:
 #   step / after  = when: `after` seconds after step `step` started
 #   cooldown      = minimum time between two uses (the first use is also `cooldown` seconds into the phase)
@@ -82,25 +88,37 @@ PHASES = {
              "attack": ([pat(CURTAIN, gap=0.5, gap_size=140, delay=0.25), pat(AIMED, delay=0.9)], 1.6)},
         ],
     },
-    3: {   # Chaos: the nastiest patterns, with a changing rhythm (fast / slow steps)
-        "color": CRIMSON, "tempo": 1.25,
+    3: {   # Chaos: the nastiest patterns, RANDOM order, but always readable and escapable
+        "color": CRIMSON, "tempo": 1.15,
         "move_speed": 0.95, "move_range": 165, "sway": 90, "harmonic": 0.35,
+        "random_order": True,
+        "heavy_steps": (2, 5),          # the two steps with walls
+        "heavy_gap": 2,                 # >= 2 non-wall steps between two wall steps
         "sequence": [
-            ([pat(CURTAIN, gap=0.7, gap_size=130, speed=230), pat(AIMED, delay=0.9)], 1.2),
-            ([pat(CURTAIN, gap=0.25, gap_size=130, speed=230)], 1.6),
-            ([WALL, pat(FAN, count=5, spread=50, speed=300, delay=0.6)], 1.4),
-            ([pat(BURST, count=16, spawn_radius=140), pat(CLOSING, delay=0.6)], 1.8),
-            ([pat(WAVE, count=3, spread=40), pat(RAIN, delay=0.5)], 1.2),
-            ([pat(WALL, lane=0), pat(WALL, lane=2), pat(AIMED, delay=1.0)], 2.2),
+            # 0: curtain (wide hole) + one aimed shot
+            ([pat(CURTAIN, gap=0.7, gap_size=190, speed=200), pat(AIMED, delay=1.1)], 1.5),
+            # 1: curtain, hole on the other side
+            ([pat(CURTAIN, gap=0.25, gap_size=190, speed=200)], 1.7),
+            # 2 (heavy): middle wall + fan
+            ([WALL, pat(FAN, count=5, spread=50, speed=290, delay=0.8)], 1.6),
+            # 3: burst, THEN closing (1 s later, so the two never have to be dodged at once)
+            ([pat(BURST, count=12, spawn_radius=140), pat(CLOSING, delay=1.0)], 2.4),
+            # 4: waves + rain
+            ([pat(WAVE, count=3, spread=40), pat(RAIN, delay=0.7)], 1.5),
+            # 5 (heavy): top + bottom walls (middle lane stays safe) + aimed shot
+            ([pat(WALL, lane=0), pat(WALL, lane=2), pat(AIMED, delay=1.2)], 2.4),
         ],
         "interrupts": [
-            {"step": 0, "after": 0.5, "cooldown": 6.0, "resume": "restart",
-             "attack": ([pat(FAN, count=7, spread=70, speed=320, delay=0.25), pat(MINE, delay=0.6),
-                         pat(FAN, count=7, spread=70, speed=320, delay=1.0)], 1.5)},
-            {"step": 3, "after": 0.3, "cooldown": 8.0, "resume": "next",
-             "attack": ([pat(WALL, lane=1, delay=0.2), pat(CLOSING, count=12, delay=0.5)], 1.8)},
-            {"step": 4, "after": 0.4, "cooldown": 10.0, "resume": "restart",
-             "attack": ([pat(BURST, count=20, spawn_radius=160, hold=0.8, delay=0.3)], 1.6)},
+            # no walls in any interrupt: an interrupt can never close the last safe lane
+            {"step": 0, "after": 0.5, "cooldown": 9.0, "resume": "restart",
+             "attack": ([pat(FAN, count=7, spread=70, speed=310, delay=0.3),
+                         pat(MINE, delay=0.8),
+                         pat(FAN, count=7, spread=70, speed=310, delay=1.3)], 1.8)},
+            {"step": 3, "after": 0.3, "cooldown": 11.0, "resume": "next",
+             "attack": ([pat(FAN, count=5, spread=60, speed=300, delay=0.3),
+                         pat(CLOSING, delay=1.0)], 2.2)},
+            {"step": 4, "after": 0.4, "cooldown": 13.0, "resume": "restart",
+             "attack": ([pat(BURST, count=14, spawn_radius=160, hold=0.8, delay=0.3)], 1.8)},
         ],
     },
 }
@@ -116,6 +134,8 @@ def _validate_phases():
             assert it["after"] < sequence[it["step"]][1] / cfg["tempo"], \
                 f"phase {number}: interrupt after {it['after']} s can never happen in step {it['step']}"
             assert it["resume"] in ("restart", "next")
+        for i in cfg.get("heavy_steps", ()):
+            assert 0 <= i < len(sequence), f"phase {number}: unknown heavy step {i}"
 
 
 _validate_phases()
@@ -131,7 +151,7 @@ class Puppeteer:
 
     max_hp = PUPPETEER_MAX_HP
     health_ticks = (1 / 3, 2 / 3)
-    background_image = BACKGROUND_IMAGE     
+    background_image = BACKGROUND_IMAGE
 
     def __init__(self, hitbox_radius=PUPPETEER_HITBOX_RADIUS):
         self.x, self.y = PUPPETEER_BASE_X, HEIGHT // 2
@@ -187,21 +207,36 @@ class Puppeteer:
     # ---- sequence runner ----
     def reset_sequence(self):
         cfg = PHASES[self.phase]
-        self.step_index = 0                 # next step to start
+        self.step_index = 0                 # next step to start (ordered phases)
+        self.last_step = None               # last step played (random phases: no immediate repeat)
+        self.since_heavy = 99               # steps played since the last wall step
         self.step_timer = PUPPETEER_FIRST_ATTACK_DELAY
         self.step_elapsed = 0.0             # time since the current step started
         self.current_step = None            # step in progress (None = right after an interruption)
         self.pending = []                   # [time_left, pattern] still to fire
         self.interrupt_cooldowns = [it["cooldown"] for it in cfg["interrupts"]]
 
+    def pick_step(self, cfg):
+        """Index of the step to play now: next in line, or random (phase 3) with fairness rules."""
+        if not cfg.get("random_order"):
+            return self.step_index
+        heavy = cfg.get("heavy_steps", ())
+        options = [i for i in range(len(cfg["sequence"])) if i != self.last_step]
+        if self.since_heavy < cfg.get("heavy_gap", 0):
+            options = [i for i in options if i not in heavy]   # no wall step too soon
+        return random.choice(options)
+
     def start_step(self, cfg):
-        specs, wait = cfg["sequence"][self.step_index]
+        index = self.pick_step(cfg)
+        specs, wait = cfg["sequence"][index]
         for spec in specs:
             self.pending.append([spec.get("delay", 0.0) / cfg["tempo"], spec])
-        self.current_step = self.step_index
+        self.current_step = index
+        self.last_step = index
+        self.since_heavy = 0 if index in cfg.get("heavy_steps", ()) else self.since_heavy + 1
         self.step_elapsed = 0.0
         self.step_timer = wait / cfg["tempo"]
-        self.step_index = (self.step_index + 1) % len(cfg["sequence"])
+        self.step_index = (index + 1) % len(cfg["sequence"])
 
     def interrupt(self, n, cfg):
         it = cfg["interrupts"][n]
