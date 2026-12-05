@@ -20,6 +20,7 @@ MINE_FLIP_INTERVAL = 0.15
 WALL_WIDTH = 600
 WALL_SPEED = 380
 WALL_WARNING_TIME = 0.8        # lane is outlined before the wall becomes dangerous
+WALL_FLIP_INTERVAL = 0.2       # animated walls (centipede): the sprite is mirrored this often
 
 # Boss 2: mines (a motionless tornado)
 MINE_HIT_RADIUS = 45           # hitbox (circle), visible with SHOW_HITBOXES : à ajuster sur la tornade
@@ -28,7 +29,7 @@ MINE_ARM_TIME = 0.6            # harmless "warning" time after being dropped
 MINE_LIFETIME = 3.5            # dangerous time
 
 # Boss 3 (the Cutter): string shot downward by a hand
-STRING_WIDTH = 22              # hitbox width = drawn width
+STRING_WIDTH = 15              # hitbox width = drawn width
 STRING_TELEGRAPH_TIME = 0.9    # outline only, harmless
 STRING_EXTEND_SPEED = 2600     # px/s, the string shoots down almost instantly
 STRING_HOLD_TIME = 0.45        # fully extended and dangerous
@@ -42,7 +43,7 @@ class Wall:
     so the hitbox is offset by half its size to sit on the wall.
     """
 
-    def __init__(self, lane, image=None):
+    def __init__(self, lane, image=None, flip_interval=None):
         self.w = WALL_WIDTH
         self.h = HEIGHT // 3
         self.x = WIDTH
@@ -51,6 +52,10 @@ class Wall:
         self.dead = False
         self.image = (optional_image(image, size=(self.w, self.h))
                   or load_image(TRUNK_IMAGE, size=(self.w, self.h)))
+        # flip_interval set = mini walking animation: the sprite alternates with its horizontal mirror
+        self.flip_interval = flip_interval
+        self.flipped = pygame.transform.flip(self.image, True, False) if flip_interval else None
+        self.moving_time = 0.0
         # harmless while it is only a warning: enabled by update() once the warm-up is over
         self.hitboxes = [Hitbox.rect(self, self.w, self.h, offset=(self.w / 2, self.h / 2),
                                      enabled=False)]
@@ -60,6 +65,7 @@ class Wall:
             self.warmup -= dt
         else:
             self.x -= WALL_SPEED * dt
+            self.moving_time += dt
         self.hitboxes[0].enabled = self.warmup <= 0
 
     def offscreen(self):
@@ -69,7 +75,10 @@ class Wall:
         if self.warmup > 0:
             pygame.draw.rect(surf, WARNING, (0, self.y, WIDTH, self.h), 3)
         else:
-            surf.blit(self.image, (int(self.x), self.y))
+            img = self.image
+            if self.flipped is not None and int(self.moving_time / self.flip_interval) % 2 == 1:
+                img = self.flipped
+            surf.blit(img, (int(self.x), self.y))
 
 
 class Mine:
@@ -122,14 +131,15 @@ class String:
     States: telegraph (outline of the lane, harmless) -> extend -> hold -> retract -> dead.
     """
 
-    def __init__(self, x, y, telegraph_time=STRING_TELEGRAPH_TIME):
+    def __init__(self, x, y, telegraph_time=STRING_TELEGRAPH_TIME, width=STRING_WIDTH):
         self.x, self.y = x, y
+        self.width = width
         self.max_length = HEIGHT - y
         self.length = 0.0
         self.state = "telegraph"
         self.timer = telegraph_time
         self.dead = False
-        self.hitboxes = [Hitbox.rect(self, STRING_WIDTH, 0.0, enabled=False)]
+        self.hitboxes = [Hitbox.rect(self, self.width, 0.0, enabled=False)]
 
     def update(self, dt, spawn=None):
         if self.state == "telegraph":
@@ -159,11 +169,11 @@ class String:
         return False   # anchored on its hand: it only expires
 
     def draw(self, surf):
-        left = int(self.x - STRING_WIDTH / 2)
+        left = int(self.x - self.width / 2)
         if self.state == "telegraph":
             # blinking outline of the exact lane that is about to become dangerous
             if int(self.timer * 12) % 2 == 0:
-                pygame.draw.rect(surf, WARNING, (left, int(self.y), STRING_WIDTH, int(self.max_length)), 3)
+                pygame.draw.rect(surf, WARNING, (left, int(self.y), self.width, int(self.max_length)), 3)
         else:
-            pygame.draw.rect(surf, WHITE, (left, int(self.y), STRING_WIDTH, int(self.length)))
-            pygame.draw.circle(surf, WARNING, (int(self.x), int(self.y + self.length)), STRING_WIDTH // 2)
+            pygame.draw.rect(surf, WHITE, (left, int(self.y), self.width, int(self.length)))
+            pygame.draw.circle(surf, WARNING, (int(self.x), int(self.y + self.length)), self.width // 2)

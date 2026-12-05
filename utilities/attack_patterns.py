@@ -31,7 +31,7 @@ from utilities.settings import WIDTH, HEIGHT, PURPLE, PINK, ORANGE
 from utilities.placeholder import optional_image
 from projectiles.projectiles import (Bullet, DelayedBullet, RainShell, WaveBullet,
                                      RAIN_SPLIT_Y, RAIN_SHELL_SPEED)
-from projectiles.hazards import Wall, Mine
+from projectiles.hazards import Wall, Mine, WALL_FLIP_INTERVAL
 
 DEFAULT_RADIUS = 12
 DEFAULT_IMAGE_HEIGHT = 36      # on-screen height of a bullet sprite, when a spec gives an "image"
@@ -122,7 +122,11 @@ def fire_wave(spec, x, y, player, bullets):
 
 
 def fire_wall(spec, x, y, player, bullets):
-    bullets.append(Wall(spec.get("lane", 1), spec.get("image")))
+    image = spec.get("image")
+    # a wall with its own sprite (the centipede) alternates with its mirror image while it moves;
+    # "flip": False in the spec turns that off, "flip_interval" changes the rhythm
+    flip = spec.get("flip_interval", WALL_FLIP_INTERVAL) if image and spec.get("flip", True) else None
+    bullets.append(Wall(spec.get("lane", 1), image, flip))
 
 
 def fire_mine(spec, x, y, player, bullets):

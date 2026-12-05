@@ -1,4 +1,5 @@
 import pygame
+import math
 
 from utilities.settings import WIDTH, ORANGE, WHITE, WARNING
 from utilities.hitbox import Hitbox
@@ -6,24 +7,30 @@ from utilities.placeholder import PlaceholderSprite
 from projectiles.hazards import String, STRING_TELEGRAPH_TIME
 
 # Visuals (drop a PNG at HAND_*_IMAGE to replace the placeholder; the hitbox does not change)
-HAND_LEFT_IMAGE = "entities/Boss3_Miniboss3_1.png"
-HAND_RIGHT_IMAGE = "entities/Boss3_Miniboss3_2.png"
-HAND_DRAW_HEIGHT = 270
-HAND_PLACEHOLDER_SIZE = (80, 110)
+HAND_IMAGES = ["entities/hand.png", "entities/hand_2.png", "entities/hand_3.png",
+               "entities/hand_4.png", "entities/hand_5.png", "entities/hand_6.png"]
+HAND_DRAW_HEIGHT = 210
+HAND_PLACEHOLDER_SIZE = (70, 100)
 HAND_COLOR = (230, 200, 170)
-BACKGROUND_IMAGE = "backgrounds/Boss3_Miniboss3_background.jpg"   # cutter.py
+BACKGROUND_IMAGE = "backgrounds/Boss3_Miniboss3_background_2.jpg"   # cutter.py
 
 # Cutter values
 CUTTER_MAX_HP = 150                    # ONE pool for both hands
-HAND_HITBOX_SIZE = (70, 100)           # rectangle hitbox of EACH hand (width, height)
-HAND_REST_Y = 75
-HAND_REST_X = (260, 700)               # left hand, right hand
-HAND_STRING_OFFSET = 55                # the vertical strings start this far below the hand center
+HAND_HITBOX_SIZE = (60, 85)           # rectangle hitbox of EACH hand (width, height)
+HAND_REST_Y = 50
+HAND_REST_X = (105, 255, 405, 555, 705, 855)              # left hand, right hand
+HAND_MIN_GAP = 120
+HAND_STRING_OFFSET = 35                # the vertical strings start this far below the hand center
 HAND_ENTER_TIME = 0.6                  # hands come down from above, invulnerable (short: no dead time)
 HAND_ENTER_OFFSET = 180
 CUTTER_FIRST_ATTACK_DELAY = 0.3
 HAND_MOVE_TIME = 0.5                   # hands slide to their attack position WHILE the lanes are warning
 HAND_RECOVER_TIME = 0.5                # hands slide back to their rest position
+CUTTER_STRING_WIDTH = 12               # fils plus fins que STRING_WIDTH
+HAND_FOLLOW_SPEED = 8                  # vitesse de retour vers le balancement après une attaque
+# (amplitude px, vitesse, déphasage) : un schéma différent par main
+HAND_SWAY = ((45, 1.1, 0.0), (60, 0.8, 1.3), (40, 1.5, 2.1),
+             (55, 0.9, 3.0), (50, 1.3, 4.2), (45, 1.0, 5.1))
 CUTTER_ATTACK_GAP = 0.3                # pause before the next (non chained) volley starts
 CUTTER_ENRAGED_TELEGRAPH = 0.65        # below 50% HP the default warning (STRING_TELEGRAPH_TIME) becomes this long;
                                        # volleys with their own "telegraph" are shortened by the same ratio
@@ -45,17 +52,17 @@ HROPE_RETRACT_SPEED = 7200
 #                                                         is fully extended, so the player never gets a pause)
 # ALL ropes of a volley are shot together. The lanes start blinking immediately, while the hands slide.
 # hand: 0 = left, 1 = right. Keep >= ~120 px between two neighbouring ropes so there is always a lane.
-ROUND_1 = [   # 3 ropes each
-    {"hands": {0: 300}, "ropes": [150, 300, 450], "telegraph": 1.0},
-    {"hands": {1: 660}, "ropes": [510, 660, 810], "telegraph": 1.0},
+ROUND_1 = [
+    {"ropes": [0, 1, 2], "telegraph": 1.0},
+    {"ropes": [3, 4, 5], "telegraph": 1.0},
 ]
-ROUND_2 = [   # 6 ropes all over the screen, both hands
-    {"hands": {0: 250, 1: 730}, "ropes": [90, 250, 410, 570, 730, 890], "telegraph": 1.1},
+ROUND_2 = [
+    {"ropes": [0, 1, 2, 3, 4, 5], "telegraph": 1.1},
 ]
 ROUND_3 = [   # the grid: three grids in a row. The two layouts interleave (a rope every 70 px once you add
               # them up), so no spot stays safe for the whole chain: you have to keep moving.
               # "from_top": the ropes hang from the top of the screen, so the strip above the hands is not a hideout.
-    {"hands": {0: 250, 1: 730}, "ropes": [60, 200, 340, 480, 620, 760, 900], "rows": [270, 410], "side": "left",
+    {"ropes": [60, 200, 340, 480, 620, 760, 900], "rows": [270, 410], "side": "left",
      "telegraph": 1.1, "from_top": True, "chain": True},
     {"ropes": [130, 270, 410, 550, 690, 830], "rows": [230, 370], "side": "right",
      "telegraph": 0.8, "from_top": True, "chain": True},
@@ -122,19 +129,22 @@ class SideString:
             pygame.draw.circle(surf, WARNING, (tip_x, int(self.y)), HROPE_THICKNESS // 2)
 
 
-class Hand:
-    """One hand: a position, a rectangle hitbox and a sprite. Health lives in Cutter (shared pool)."""
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
 
-    def __init__(self, rest_x, image, label):
+
+class Hand:
+    def __init__(self, rest_x, image, label, sway):
         self.rest_x = rest_x
+        self.sway = sway
         self.x, self.y = rest_x, HAND_REST_Y - HAND_ENTER_OFFSET
         self.hitboxes = [Hitbox.rect(self, *HAND_HITBOX_SIZE)]
         self.sprite = PlaceholderSprite(image, HAND_DRAW_HEIGHT, HAND_PLACEHOLDER_SIZE, HAND_COLOR, "rect", label)
 
-
-def smooth(t):
-    t = max(0.0, min(1.0, t))
-    return t * t * (3 - 2 * t)
+    def sway_x(self, t):
+        amp, speed, phase = self.sway
+        return self.rest_x + amp * math.sin(t * speed + phase)
 
 
 class Cutter:
@@ -152,18 +162,16 @@ class Cutter:
 
     def __init__(self):
         self.hp = self.max_hp
-        self.hands = [Hand(HAND_REST_X[0], HAND_LEFT_IMAGE, "HAND L"),
-                      Hand(HAND_REST_X[1], HAND_RIGHT_IMAGE, "HAND R")]
+        self.hands = [Hand(HAND_REST_X[i], HAND_IMAGES[i], f"HAND {i + 1}", HAND_SWAY[i])
+              for i in range(len(HAND_IMAGES))]
+        self.clock = 0.0
+        self.busy = set()      # mains figées parce qu'un de leurs fils est en cours
         self.state = "enter"
         self.timer = HAND_ENTER_TIME
         self.attack_index = 0
         self.volley = None                 # the volley being played
         self.volley_ropes = []             # the ropes of that volley
         self.strings = []                  # every rope alive in this chain (volleys can overlap in a chain)
-        self.moved = set()                 # hands that left their rest position
-        self.slide_timer = 0.0
-        self.slide_from = {}               # hand index -> x at the start of a slide
-        self.slide_to = {}                 # hand index -> x at the end of a slide
 
     # ---- interface shared by every boss / stage ----
     @property
@@ -204,29 +212,23 @@ class Cutter:
         telegraph = v.get("telegraph", STRING_TELEGRAPH_TIME)
         if self.hp <= self.max_hp / 2:
             telegraph *= CUTTER_ENRAGED_TELEGRAPH / STRING_TELEGRAPH_TIME
-        anchor_y = 0 if v.get("from_top") else HAND_REST_Y + HAND_STRING_OFFSET   # hands are at rest height once entered
-        ropes = [String(x, anchor_y, telegraph) for x in v["ropes"]]
+        ropes = []
+        if v.get("from_top"):
+            ropes = [String(x, 0, telegraph, CUTTER_STRING_WIDTH) for x in v["ropes"]]
+        else:
+            for i in v["ropes"]:
+                hand = self.hands[i]
+                ropes.append(String(hand.x, hand.y + HAND_STRING_OFFSET, telegraph, CUTTER_STRING_WIDTH))
+                self.busy.add(i)        # la main se fige : le fil reste collé à elle
         ropes += [SideString(y, v.get("side", "left"), telegraph) for y in v.get("rows", [])]
         bullets.extend(ropes)
         self.volley_ropes = ropes
         self.strings.extend(ropes)
-
-        if v.get("hands"):
-            self.slide_to = dict(v["hands"])
-            self.slide_from = {i: self.hands[i].x for i in self.slide_to}
-            self.moved.update(self.slide_to)
-            self.slide_timer = HAND_MOVE_TIME
         self.state = "attack"
-
-    def slide(self, remaining, total):
-        """Place every sliding hand along its slide (slide_from -> slide_to); `remaining` counts down to 0."""
-        t = smooth(1 - remaining / total)
-        for i, target in self.slide_to.items():
-            start = self.slide_from[i]
-            self.hands[i].x = start + (target - start) * t
 
     # ---- update ----
     def update(self, dt, bullets, player):
+        self.clock += dt
         if self.state == "enter":
             self.timer -= dt
             drop = smooth(self.timer / HAND_ENTER_TIME) * HAND_ENTER_OFFSET
@@ -241,33 +243,49 @@ class Cutter:
                 self.start_volley(bullets)
 
         elif self.state == "attack":
-            if self.slide_timer > 0:
-                self.slide_timer = max(0.0, self.slide_timer - dt)
-                self.slide(self.slide_timer, HAND_MOVE_TIME)
-            # each rope handles its own warning / extension / retraction; we only watch them
             fully_out = all(r.state in ("hold", "retract") or r.dead for r in self.volley_ropes)
             if self.volley.get("chain") and fully_out:
-                self.start_volley(bullets)                  # grid: no pause, the next lanes are already blinking
+                self.start_volley(bullets)
             elif all(r.dead for r in self.strings):
                 self.strings = []
-                self.slide_from = {i: self.hands[i].x for i in self.moved}
-                self.slide_to = {i: self.hands[i].rest_x for i in self.moved}
-                self.moved = set()
+                self.busy = set()                  # les mains se remettent à bouger
                 self.state, self.timer = "recover", HAND_RECOVER_TIME
 
         elif self.state == "recover":
             self.timer -= dt
-            self.slide(self.timer, HAND_RECOVER_TIME)
             if self.timer <= 0:
-                for i, target in self.slide_to.items():
-                    self.hands[i].x = target
-                self.slide_to = {}
                 self.state, self.timer = "idle", CUTTER_ATTACK_GAP
 
+        self.move_hands(dt)
+
+    def move_hands(self, dt):
+        follow = min(1.0, HAND_FOLLOW_SPEED * dt)
+        for i, h in enumerate(self.hands):
+            if i not in self.busy:                       # une main qui attaque ne bouge plus
+                h.x += (h.sway_x(self.clock) - h.x) * follow
+        self.separate_hands()
+
+    def separate_hands(self):
+        hs, half = self.hands, HAND_MIN_GAP / 2
+        free = lambda i: i not in self.busy
+        if free(0):
+            hs[0].x = max(hs[0].x, half)
+        for i in range(1, len(hs)):                      # passe gauche -> droite
+            if free(i):
+                hs[i].x = max(hs[i].x, hs[i - 1].x + HAND_MIN_GAP)
+        if free(len(hs) - 1):
+            hs[-1].x = min(hs[-1].x, WIDTH - half)
+        for i in range(len(hs) - 2, -1, -1):             # passe droite -> gauche
+            if free(i):
+                hs[i].x = min(hs[i].x, hs[i + 1].x - HAND_MIN_GAP)
+
     # ---- draw ----
+    def draw_front(self, surf):
+        for hand in self.hands:
+            hand.sprite.draw(surf, hand.x, hand.y)
+
     def draw_background(self, surf):
         pass
 
     def draw(self, surf):
-        for hand in self.hands:
-            hand.sprite.draw(surf, hand.x, hand.y)
+        pass   # the hands are drawn by draw_front(), AFTER the strings (see main.py)

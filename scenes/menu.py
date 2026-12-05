@@ -13,12 +13,12 @@ from utilities.settings import WIDTH, HEIGHT, BACKGROUND_COLOR, WHITE, ORANGE, J
 from utilities.placeholder import PlaceholderSprite, optional_image
 from utilities.utils import soften_background
 
-BOSS_NAMES = ["James Pines", "Dr. Maurice", "The Puppeteer", "HARD", "HARDCORE"]
+BOSS_NAMES = ["James Pines", "Dr. Maurice", "The Puppeteer", "Intermediate", "Hardcore"]
 BOSS_ICONS = ["ui/Boss1_icon.png", "ui/Boss2_icon.png", "ui/Boss3_icon.png",
-              "ui/Hard_icon.png", "ui/Hardcore_icon.png"]
-MENU_BACKGROUND = "backgrounds/Menu_background.jpg"                              # optional
+              "ui/Modes_icon.png", "ui/Modes_icon.png"]
+MENU_BACKGROUND = "backgrounds/Menu_background_2.jpg"                              # optional
 NARRATOR_IMAGE = "entities/Narrator_Frog_2.png"   # "entities/Narrator_Frog.png" once the art is ready (None = grey placeholder)
-PARCHMENT_IMAGE = None  # "ui/parchment.png" once the art is ready (None = grey placeholder)
+PARCHMENT_IMAGE = "ui/parchment_2.png"   # 829x317 px: same ratio as BUBBLE (760x290), so it is not distorted
 FONT_FILE = ASSET_DIR / "ui/font/pixeloid/PixeloidSans-Bold.ttf"
 NARRATOR_NAME = "fauvelet linnielincy wineruthswith"
 
@@ -30,15 +30,15 @@ EXIT_LABEL = "EXIT"
 
 # Background: same veil as the boss backgrounds (see BACKGROUND_* in boss1.py / boss2.py)
 BACKGROUND_DIM = 0.45          # 0 = background untouched, 1 = fully black
-BACKGROUND_TINT = (15, 10, 30) # color of the veil laid over the background
-BACKGROUND_BLUR = 2            # 1 = no blur, 2-4 = softer details
+BACKGROUND_TINT = (5, 10, 30) # color of the veil laid over the background
+BACKGROUND_BLUR = 1            # 1 = no blur, 2-4 = softer details
 
 # ---- layout (screen pixels, 960x540) ----
-BUBBLE = pygame.Rect(60, 20, 760, 290)          # the parchment (stretched to this size)
+BUBBLE = pygame.Rect(60, 20, 760, 290)            # the parchment (stretched to this size, keep the ratio ~2.6)
 CARD_SIZE = (150, 170)
 CARD_GAP = 40
-CARD_TOP = BUBBLE.top + 22
-NAME_Y = CARD_TOP + CARD_SIZE[1] + 40           # center of the boss name, under the icon
+CARD_TOP = BUBBLE.top + 40
+NAME_Y = CARD_TOP + CARD_SIZE[1] + 30           # center of the boss name, under the icon
 ARROW_INSET = 50                                # arrow center, distance from the bubble sides
 ARROW_SIZE = (28, 50)
 NARRATOR_CENTER = (820, 380)                    # bottom-right corner: right edge at the screen edge, bottom 20 px above it
@@ -49,16 +49,16 @@ EXIT_RECT = pygame.Rect(140, 470, 440, 46)
 # ---- colors ----
 CARD_COLOR = (153, 0, 0)                    # grey placeholder for missing icons
 BUBBLE_PLACEHOLDER_COLOR = (0, 0, 0)            # shown instead of the parchment while PARCHMENT_IMAGE is None
-ARROW_COLOR = (120, 85, 50)                     # brown, readable on the parchment
-ARROW_OFF_COLOR = (190, 165, 130)
-FOCUS_COLOR = (190, 165, 130)
+ARROW_COLOR = (76, 50, 18)                    # brown, readable on the parchment
+ARROW_OFF_COLOR = (120, 85, 50)
+FOCUS_COLOR = (89, 62, 28)
 
 # ---- pixel-art text ----
 FONT_SIZE = 9                                   # Pixeloid's native size: keep it (or a multiple of 9) to stay crisp
 PIXEL_SCALE = 2                                 # menu text is drawn at native size, then enlarged x2
 TAG_SCALE = 1.2                                   # narrator name tag (long name: x1 keeps it short)
-PLAQUE_BG = (38, 28, 48)
-PLAQUE_BORDER = (200, 170, 110)
+PLAQUE_BG = (21, 23, 81)
+PLAQUE_BORDER = (76, 50, 18)
 PLAQUE_SHADOW = (18, 12, 26)
 TAG_BG = (0, 0, 0, 130)                         # Minecraft-style name tag: translucent black
 

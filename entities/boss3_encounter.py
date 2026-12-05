@@ -23,7 +23,7 @@ STAGE_TRANSITION_TIME = 1.8     # short pause between two stages (the player can
 # stage color fills the screen. Drop the file at this path to replace the placeholder.
 BACKGROUND_DIM = 0.35
 BACKGROUND_TINT = (15, 10, 30)
-BACKGROUND_BLUR = 3
+BACKGROUND_BLUR = 2
 BACKGROUND_VEIL_ALPHA = 110
 
 
@@ -60,6 +60,7 @@ class Boss3Encounter:
     def load_background(self):
         """Background of the ACTIVE stage (dimmed + blurred), or None while its file does not exist."""
         image = optional_image(self.stage.background_image, size=(WIDTH, HEIGHT), alpha=False)
+        self.background_path = self.stage.background_image   # to notice a change of phase (see update)
         if image is None:
             return None
         return soften_background(image, BACKGROUND_DIM, BACKGROUND_TINT, BACKGROUND_BLUR)
@@ -141,6 +142,8 @@ class Boss3Encounter:
                 self.state = "fight"
         elif self.state == "fight":
             self.stage.update(dt, bullets, player)
+            if self.stage.background_image != self.background_path:   # e.g. the Puppeteer enters phase 3
+                self.background = self.load_background()
 
     # ---- draw ----
     def draw_background(self, surf):
@@ -170,3 +173,7 @@ class Boss3Encounter:
             img = font.render(text, True, WHITE)
             img.set_alpha(alpha)
             surf.blit(img, img.get_rect(center=(WIDTH // 2, y)))
+
+    def draw_front(self, surf):
+        if self.state == "fight" and hasattr(self.stage, "draw_front"):
+            self.stage.draw_front(surf)

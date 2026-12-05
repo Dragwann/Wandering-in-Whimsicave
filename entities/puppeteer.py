@@ -1,16 +1,37 @@
 import math
+import os
 import random
 
-from utilities.settings import WIDTH, HEIGHT, WHITE, PURPLE, PINK, CRIMSON, YELLOW, ORANGE
+from utilities.settings import WIDTH, HEIGHT, WHITE, PURPLE, PINK, CRIMSON, YELLOW, ORANGE, ASSET_DIR
 from utilities.hitbox import Hitbox
 from utilities.placeholder import PlaceholderSprite
 from utilities.attack_patterns import fire_pattern, pat
 
 # Visuals (drop a PNG at PUPPETEER_IMAGE to replace the placeholder; the hitbox does not change)
-PUPPETEER_IMAGE = "entities/Boss3_asset.png"
-PUPPETEER_DRAW_HEIGHT = 800
+# One look per phase (phase number -> asset). Change a height here if one of the sprites looks too big/small.
+PUPPETEER_IMAGES = {1: "entities/Boss3_asset.png",
+                    2: "entities/Boss3_asset_2.png",
+                    3: "entities/Boss3_asset_3.png"}
+PUPPETEER_DRAW_HEIGHTS = {1: 800, 2: 800, 3: 800}
 PUPPETEER_PLACEHOLDER_SIZE = (180, 300)
-BACKGROUND_IMAGE = "backgrounds/Boss3_background.jpg"
+# Background: phases 1 and 2 share the same one, phase 3 is the red one.
+BACKGROUND_IMAGES = {1: "backgrounds/Boss3_background.jpg",
+                     2: "backgrounds/Boss3_background.jpg",
+                     3: "backgrounds/Boss3_background_22.jpg"}
+DEMON_PHASE = 3                          # from this phase on, every projectile uses its "_demon" asset
+# Demon version of an asset = same name + "_demon" (spider.png -> spider_demon.png). Exceptions go here.
+DEMON_OVERRIDES = {"projectiles/yarn_ball_puppeteer.png": "projectiles/yarn_ball_demon.png"}
+
+
+def demon_image(path):
+    """Demon version of a projectile asset; the original path if no demon file exists."""
+    if not path:
+        return path
+    if path in DEMON_OVERRIDES:
+        return DEMON_OVERRIDES[path]
+    root, ext = os.path.splitext(path)
+    candidate = f"{root}_demon{ext}"
+    return candidate if (ASSET_DIR / candidate).exists() else path
 PUPPETEER_BULLET_IMAGE = "projectiles/puppeteer_shot.png"
 PUPPETEER_RAIN_IMAGE = "projectiles/spider.png"
 PUPPETEER_MINE_IMAGE = "projectiles/blackhole.png"
@@ -63,7 +84,7 @@ WALL = {"type": "wall", "lane": 1, "image": PUPPETEER_WALL_IMAGE, "radius": 20, 
 PHASES = {
     1: {   # The Test: familiar attacks, in an unexpected order
         "color": PURPLE, "tempo": 1.0,
-        "move_speed": 0.7, "move_range": 160, "sway": 20, "harmonic": 0.0,
+        "move_speed": 0.7, "move_range": 60, "sway": 20, "harmonic": 0.0,
         "sequence": [
             ([AIMED], 1.0),
             ([AIMED, pat(AIMED, delay=0.35)], 1.4),                       # double tap
@@ -80,7 +101,7 @@ PHASES = {
     },
     2: {   # Pressure: denser, faster, more delayed bullets
         "color": PINK, "tempo": 1.15,
-        "move_speed": 0.8, "move_range": 160, "sway": 45, "harmonic": 0.15,
+        "move_speed": 0.8, "move_range": 70, "sway": 45, "harmonic": 0.15,
         "sequence": [
             ([FAN, pat(AIMED, delay=0.3), pat(AIMED, delay=0.6)], 1.0),
             ([pat(CURTAIN, gap=0.25)], 1.5),
@@ -98,7 +119,7 @@ PHASES = {
     },
     3: {   # Chaos: the nastiest patterns, RANDOM order, but always readable and escapable
         "color": CRIMSON, "tempo": 1.15,
-        "move_speed": 0.95, "move_range": 165, "sway": 90, "harmonic": 0.35,
+        "move_speed": 0.95, "move_range": 80, "sway": 90, "harmonic": 0.35,
         "random_order": True,
         "heavy_steps": (2, 5),          # the two steps with walls
         "heavy_gap": 2,                 # >= 2 non-wall steps between two wall steps
@@ -159,10 +180,14 @@ class Puppeteer:
 
     max_hp = PUPPETEER_MAX_HP
     health_ticks = (1 / 3, 2 / 3)
-    background_image = BACKGROUND_IMAGE
+
+    @property
+    def background_image(self):
+        """Changes with the phase: Boss3Encounter notices it and reloads the background."""
+        return BACKGROUND_IMAGES[self.phase]
 
     def __init__(self, hitbox_radius=PUPPETEER_HITBOX_RADIUS):
-        self.x, self.y = PUPPETEER_BASE_X, HEIGHT // 2
+        self.x, self.y = PUPPETEER_BASE_X, HEIGHT // 3
         self.hp = self.max_hp
         self.phase = 1
         self.move_angle = 0.0
@@ -171,8 +196,10 @@ class Puppeteer:
         self.interrupt_count = 0            # how many times a sequence was cut (debug / tests)
         # Hitbox = the ONLY place where the boss's collision size lives (add weak points to this list).
         self.hitboxes = [Hitbox.circle(self, hitbox_radius)]
-        self.sprite = PlaceholderSprite(PUPPETEER_IMAGE, PUPPETEER_DRAW_HEIGHT, PUPPETEER_PLACEHOLDER_SIZE,
-                                        PURPLE, "ellipse", "PUPPETEER")
+        self.sprites = {n: PlaceholderSprite(PUPPETEER_IMAGES[n], PUPPETEER_DRAW_HEIGHTS[n],
+                                             PUPPETEER_PLACEHOLDER_SIZE, PHASES[n]["color"],
+                                             "ellipse", f"PUPPETEER {n}")
+                        for n in PUPPETEER_IMAGES}
         self.reset_sequence()
 
     # ---- HP / phases ----
@@ -188,8 +215,8 @@ class Puppeteer:
         return WHITE if self.flashing() else PHASES[self.phase]["color"]
 
     def background_color(self):
-        # fantasy -> apocalypse: placeholder tint per phase (replace by real backgrounds later)
-        return {1: (40, 16, 34), 2: (62, 14, 28), 3: (92, 8, 14)}[self.phase]
+        # veil over the background: same for phases 1 and 2 (same background), red for phase 3
+        return {1: (40, 16, 34), 2: (40, 16, 34), 3: (92, 8, 14)}[self.phase]
 
     def flashing(self):
         blinking = self.invulnerable() or self.flash_timer > 0
@@ -211,6 +238,12 @@ class Puppeteer:
         self.transition_timer = PUPPETEER_TRANSITION_TIME
         bullets.clear()   # clean slate so the player can breathe (same convention as Boss 1 / Boss 2)
         self.reset_sequence()
+
+    def skinned(self, spec):
+        """The spec to fire: in the demon phase every projectile image is swapped for its demon version."""
+        if self.phase < DEMON_PHASE or not spec.get("image"):
+            return spec
+        return {**spec, "image": demon_image(spec["image"])}
 
     # ---- sequence runner ----
     def reset_sequence(self):
@@ -281,7 +314,7 @@ class Puppeteer:
         for item in self.pending:
             item[0] -= dt
             if item[0] <= 0:
-                fire_pattern(item[1], self.x, self.y, player, bullets)
+                fire_pattern(self.skinned(item[1]), self.x, self.y, player, bullets)
             else:
                 still_waiting.append(item)
         self.pending = still_waiting
@@ -314,4 +347,4 @@ class Puppeteer:
         pass
 
     def draw(self, surf):
-        self.sprite.draw(surf, self.x, self.y, flash=self.flashing())
+        self.sprites[self.phase].draw(surf, self.x, self.y, flash=self.flashing())

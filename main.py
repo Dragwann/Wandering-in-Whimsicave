@@ -170,6 +170,8 @@ def main():
             boss.draw(screen)
             for b in boss_bullets:
                 b.draw(screen)
+            if hasattr(boss, "draw_front"):
+                boss.draw_front(screen)
             for b in player_bullets:
                 b.draw(screen)
             player.draw(screen)
@@ -193,10 +195,10 @@ def main():
             screen.blit(font.render(title, True, WHITE), (10, 10))
 
             if state == "win":
-                txt = font.render("VICTOIRE ! Appuie sur R pour recommencer", True, WHITE)
+                txt = font.render("VICTORY! Press R to restart", True, WHITE)
                 screen.blit(txt, (WIDTH // 2 - txt.get_width() // 2, HEIGHT // 2 - 20))
             elif state == "lose":
-                txt = font.render("TOUCHE... Appuie sur R pour reessayer", True, WHITE)
+                txt = font.render("YOU DIED... Press R to retry", True, WHITE)
                 screen.blit(txt, (WIDTH // 2 - txt.get_width() // 2, HEIGHT // 2 - 20))
 
         pygame.mouse.set_visible(state == "menu")
