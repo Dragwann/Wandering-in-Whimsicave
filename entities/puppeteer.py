@@ -11,7 +11,7 @@ from utilities.attack_patterns import fire_pattern, pat
 # One look per phase (phase number -> asset). Change a height here if one of the sprites looks too big/small.
 PUPPETEER_IMAGES = {1: "entities/Boss3_asset.png",
                     2: "entities/Boss3_asset_2.png",
-                    3: "entities/Boss3_asset_3.png"}
+                    3: "entities/Boss3_asset_3_1.png"}
 PUPPETEER_DRAW_HEIGHTS = {1: 800, 2: 800, 3: 800}
 PUPPETEER_PLACEHOLDER_SIZE = (180, 300)
 # Background: phases 1 and 2 share the same one, phase 3 is the red one.
@@ -84,7 +84,7 @@ WALL = {"type": "wall", "lane": 1, "image": PUPPETEER_WALL_IMAGE, "radius": 20, 
 PHASES = {
     1: {   # The Test: familiar attacks, in an unexpected order
         "color": PURPLE, "tempo": 1.0,
-        "move_speed": 0.7, "move_range": 60, "sway": 20, "harmonic": 0.0,
+        "move_speed": 0.7, "move_range": 50, "sway": 20, "harmonic": 0.0,
         "sequence": [
             ([AIMED], 1.0),
             ([AIMED, pat(AIMED, delay=0.35)], 1.4),                       # double tap
@@ -101,7 +101,7 @@ PHASES = {
     },
     2: {   # Pressure: denser, faster, more delayed bullets
         "color": PINK, "tempo": 1.15,
-        "move_speed": 0.8, "move_range": 70, "sway": 45, "harmonic": 0.15,
+        "move_speed": 0.8, "move_range": 50, "sway": 45, "harmonic": 0.15,
         "sequence": [
             ([FAN, pat(AIMED, delay=0.3), pat(AIMED, delay=0.6)], 1.0),
             ([pat(CURTAIN, gap=0.25)], 1.5),
@@ -119,7 +119,7 @@ PHASES = {
     },
     3: {   # Chaos: the nastiest patterns, RANDOM order, but always readable and escapable
         "color": CRIMSON, "tempo": 1.15,
-        "move_speed": 0.95, "move_range": 80, "sway": 90, "harmonic": 0.35,
+        "move_speed": 0.95, "move_range": 50, "sway": 90, "harmonic": 0.35,
         "random_order": True,
         "heavy_steps": (2, 5),          # the two steps with walls
         "heavy_gap": 2,                 # >= 2 non-wall steps between two wall steps

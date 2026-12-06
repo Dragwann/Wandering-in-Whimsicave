@@ -20,7 +20,7 @@ MINE_FLIP_INTERVAL = 0.15
 WALL_WIDTH = 600
 WALL_SPEED = 380
 WALL_WARNING_TIME = 0.8        # lane is outlined before the wall becomes dangerous
-WALL_FLIP_INTERVAL = 0.2       # animated walls (centipede): the sprite is mirrored this often
+WALL_FLIP_INTERVAL = 0.2       # animated walls (centipede): the sprite is flipped vertically this often
 
 # Boss 2: mines (a motionless tornado)
 MINE_HIT_RADIUS = 45           # hitbox (circle), visible with SHOW_HITBOXES : à ajuster sur la tornade
@@ -54,7 +54,7 @@ class Wall:
                   or load_image(TRUNK_IMAGE, size=(self.w, self.h)))
         # flip_interval set = mini walking animation: the sprite alternates with its horizontal mirror
         self.flip_interval = flip_interval
-        self.flipped = pygame.transform.flip(self.image, True, False) if flip_interval else None
+        self.flipped = pygame.transform.flip(self.image, False, True) if flip_interval else None
         self.moving_time = 0.0
         # harmless while it is only a warning: enabled by update() once the warm-up is over
         self.hitboxes = [Hitbox.rect(self, self.w, self.h, offset=(self.w / 2, self.h / 2),

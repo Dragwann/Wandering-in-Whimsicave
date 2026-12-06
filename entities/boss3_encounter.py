@@ -24,7 +24,26 @@ STAGE_TRANSITION_TIME = 1.8     # short pause between two stages (the player can
 BACKGROUND_DIM = 0.35
 BACKGROUND_TINT = (15, 10, 30)
 BACKGROUND_BLUR = 2
-BACKGROUND_VEIL_ALPHA = 110
+BACKGROUND_VEIL_ALPHA = 110       # mini-bosses only (the Puppeteer has no veil)
+
+# Pixel-art heart that marks the Puppeteer's hitbox. One "X" = one big pixel.
+HEART_SHAPE = [
+    ".XXX..XXX.",
+    "XXXXXXXXXX",
+    "XXXXXXXXXX",
+    "XXXXXXXXXX",
+    ".XXXXXXXX.",
+    "..XXXXXX..",
+    "...XXXX...",
+    "....XX....",
+]
+HEART_SIZE = 0.65                          # heart width = hitbox diameter x this (1.0 = as wide as the hitbox)
+HEART_CRACK = [4, 5, 4, 5, 4, 4, 4, 4]       # zigzag column of the crack, row by row
+HEART_SHINE = [(1, 1), (1, 2), (2, 1)]
+# phase -> (fill, outline, shine). Phases 1 and 2 are purple, phase 3 is red.
+HEART_COLORS = {1: ((170, 90, 220), (60, 20, 90), (230, 190, 255)),
+                2: ((170, 90, 220), (60, 20, 90), (230, 190, 255)),
+                3: ((225, 50, 60), (85, 8, 20), (255, 160, 160))}
 
 
 class Boss3Encounter:
@@ -56,6 +75,7 @@ class Boss3Encounter:
             self.background = soften_background(self.background, BACKGROUND_DIM, BACKGROUND_TINT, BACKGROUND_BLUR)
         self.veil = pygame.Surface((WIDTH, HEIGHT))
         self.veil.set_alpha(BACKGROUND_VEIL_ALPHA)
+        self.heart_cache = {}
 
     def load_background(self):
         """Background of the ACTIVE stage (dimmed + blurred), or None while its file does not exist."""
@@ -147,17 +167,59 @@ class Boss3Encounter:
 
     # ---- draw ----
     def draw_background(self, surf):
-        color = self.stage.background_color()
+        # The mini-bosses keep their colored veil (their own background_color()); the Puppeteer has none.
+        veil_color = None if isinstance(self.stage, Puppeteer) else self.stage.background_color()
         if self.background is not None:
             surf.blit(self.background, (0, 0))
-            self.veil.fill(color)
-            surf.blit(self.veil, (0, 0))
+            if veil_color is not None:
+                self.veil.fill(veil_color)
+                surf.blit(self.veil, (0, 0))
         else:
-            surf.fill(color)
+            surf.fill(veil_color if veil_color is not None else BACKGROUND_TINT)
+
+    # ---- heart marker: shows where the Puppeteer's hitbox is ----
+    def heart_phase(self):
+        return self.stage.phase
+
+    def build_heart(self, phase, scale):
+        grid = HEART_SHAPE
+        rows, cols = len(grid), len(grid[0])
+        cells = {(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == "X"}
+        crack = {(r, HEART_CRACK[r]) for r in range(rows)}
+        if phase == 2:                       # a hairline crack in the upper half
+            cells -= {cell for cell in crack if 1 <= cell[0] <= 4}
+        elif phase >= 3:                     # split in two, the right half has slipped
+            left = {(r, c) for (r, c) in cells if c < HEART_CRACK[r]}
+            right = {(r + 1, c + 1) for (r, c) in cells if c > HEART_CRACK[r]}
+            cells = left | right
+            cells -= {(0, 1), (3, 0), (6, 3)}   # a few chips missing
+        fill, outline, shine = HEART_COLORS[min(phase, 3)]
+        pad = 2
+        surf = pygame.Surface(((cols + pad * 2) * scale, (rows + pad * 2) * scale), pygame.SRCALPHA)
+        for (r, c) in cells:
+            empty_near = any((r + dr, c + dc) not in cells for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            color = outline if empty_near else fill
+            pygame.draw.rect(surf, color, ((c + pad) * scale, (r + pad) * scale, scale, scale))
+        for (r, c) in HEART_SHINE:
+            if (r, c) in cells and phase < 3:
+                pygame.draw.rect(surf, shine, ((c + pad) * scale, (r + pad) * scale, scale, scale))
+        return surf
+
+    def draw_boss_marker(self, surf):
+        """Pixel-art heart on the Puppeteer's hitbox: intact purple, cracked purple, then broken red."""
+        stage = self.stage
+        scale = max(1, round(2 * stage.hitboxes[0].radius * HEART_SIZE / len(HEART_SHAPE[0])))
+        key = (self.heart_phase(), scale)
+        if key not in self.heart_cache:
+            self.heart_cache[key] = self.build_heart(*key)
+        img = self.heart_cache[key]
+        surf.blit(img, img.get_rect(center=(int(stage.x), int(stage.y))))
 
     def draw(self, surf):
         if self.state == "fight":
             self.stage.draw(surf)
+            if isinstance(self.stage, Puppeteer):
+                self.draw_boss_marker(surf)
         elif self.state == "transition":
             self.draw_banner(surf)
         name = STAGES[self.stage_index][0]

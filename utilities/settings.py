@@ -7,10 +7,10 @@ from pathlib import Path
 # Config
 WIDTH, HEIGHT = 960, 540
 FPS = 60
-DEBUG_KEYS = True  # 1/2/3 = jump to boss phase 1/2/3, G = toggle god mode, K = skip a Boss 3 stage
+DEBUG_KEYS = True  # 1/2/3 = jump to boss phase 1/2/3, G = toggle god mode, H = show/hide hitboxes, K = skip a Boss 3 stage
 TITLE = "Wandering in Whimsicave"
 BACKGROUND_COLOR = (25, 20, 35)
-SHOW_HITBOXES = True           # debug: draws every enabled hitbox (the exact geometry used by collisions)
+SHOW_HITBOXES = False          # debug: hitboxes hidden at start (H key toggles them while playing)
 SHOW_BOSS_HEALTH_BAR = True    # debug: boss health bar at the top (independent from SHOW_HITBOXES)
 ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 

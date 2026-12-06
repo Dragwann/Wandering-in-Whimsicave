@@ -3,7 +3,7 @@ import math
 import pygame
 
 from utilities.settings import (WIDTH, HEIGHT, FPS, DEBUG_KEYS, WHITE, SHOW_HITBOXES,
-                                SHOW_BOSS_HEALTH_BAR, JOY_BTN_RESTART, CROSSHAIR_DISTANCE,
+                                JOY_BTN_RESTART, CROSSHAIR_DISTANCE,
                                 BOSS_RUSH_ORDER, MODE_LIVES)
 from utilities.collision import CollisionManager
 from utilities.controls import read_input
@@ -14,6 +14,8 @@ from entities.boss3_encounter import Boss3Encounter
 from utilities.ui import draw_crosshair, draw_health_bar, LifeCounter
 from scenes.menu import BOSS_NAMES, Menu
 
+RUSH_INTRO_TIME = 2.2    # seconds of banner between two bosses (Intermediate / Hardcore)
+
 
 def main():
     pygame.init()
@@ -21,6 +23,8 @@ def main():
     pygame.display.set_caption("Wandering in Whimsicave")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 28)
+    intro_title_font = pygame.font.SysFont("arial", 56)
+    intro_sub_font = pygame.font.SysFont("arial", 26)
     menu = Menu()
     collisions = CollisionManager()
 
@@ -46,7 +50,10 @@ def main():
     player, boss, player_bullets, boss_bullets, state = new_game(selected)
     state = "menu"        # the game opens on the boss select screen       # the game opens on the boss select screen
     god_mode = False
+    show_hitboxes = SHOW_HITBOXES   # H toggles it (debug keys)
+    intro_timer = 0.0               # boss rush: banner between two bosses
     aim_mode = "mouse"
+
     aim_dir = (1.0, 0.0)
 
     # connected controllers, by instance id (so pads can be plugged in/out while playing)
@@ -92,6 +99,9 @@ def main():
                     state = "menu"
                 if event.key == pygame.K_r and state in ("win", "lose"):
                     player, boss, player_bullets, boss_bullets, state = new_game(selected)
+                if DEBUG_KEYS and event.key == pygame.K_h:
+                    show_hitboxes = not show_hitboxes
+                    print("Hitboxes:", "ON" if show_hitboxes else "OFF")
                 if DEBUG_KEYS and state == "playing":
                     if event.key in debug_phase_hp:
                         boss.hp = boss.max_hp * debug_phase_hp[event.key]
@@ -115,6 +125,14 @@ def main():
             alen = math.hypot(adx, ady)
             if alen > 1:
                 aim_dir = (adx / alen, ady / alen)
+
+        if state == "intro":
+            # banner between two bosses of a rush: the player can move, but nothing is fighting yet
+            player.update(dt, move_x, move_y, False, aim_dir, player_bullets)
+            life_counter.update(dt, player.lives)
+            intro_timer -= dt
+            if intro_timer <= 0:
+                state = "playing"
 
         if state == "playing":
             player.update(dt, move_x, move_y, shooting, aim_dir, player_bullets)
@@ -159,6 +177,8 @@ def main():
                     player_bullets.clear()
                     boss_bullets.clear()
                     player.x, player.y = 150, HEIGHT // 2
+                    intro_timer = RUSH_INTRO_TIME
+                    state = "intro"
                 else:
                     state = "win"
 
@@ -177,10 +197,10 @@ def main():
             player.draw(screen)
             life_counter.draw(screen, player.lives)
 
-            if SHOW_BOSS_HEALTH_BAR:
+            if show_hitboxes:
                 draw_health_bar(screen, boss.hp, boss.max_hp, boss.phase_color(),
                                 getattr(boss, "health_ticks", (1 / 3, 2 / 3)))
-            if SHOW_HITBOXES:
+            if show_hitboxes:
                 collisions.draw_debug(screen, [player, boss], player_bullets, boss_bullets)
 
             if aim_mode == "mouse":
@@ -193,6 +213,16 @@ def main():
             if run_pos is not None:
                 title += f"  {run_pos + 1}/{len(BOSS_RUSH_ORDER)}  {BOSS_NAMES[BOSS_RUSH_ORDER[run_pos]]}"
             screen.blit(font.render(title, True, WHITE), (10, 10))
+
+            if state == "intro":
+                elapsed = RUSH_INTRO_TIME - intro_timer
+                alpha = int(255 * max(0.0, min(1.0, elapsed / 0.3, intro_timer / 0.4)))
+                n = BOSS_RUSH_ORDER[run_pos]
+                for text, fnt, y in ((BOSS_NAMES[n], intro_title_font, HEIGHT // 2 - 20),
+                                     (f"Boss {run_pos + 1} / {len(BOSS_RUSH_ORDER)}", intro_sub_font, HEIGHT // 2 + 30)):
+                    img = fnt.render(text, True, WHITE)
+                    img.set_alpha(alpha)
+                    screen.blit(img, img.get_rect(center=(WIDTH // 2, y)))
 
             if state == "win":
                 txt = font.render("VICTORY! Press R to restart", True, WHITE)
